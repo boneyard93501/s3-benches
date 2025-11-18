@@ -1,0 +1,26 @@
+[project]
+name = "elbencho-bench"
+version = "0.1.0"
+description = "Multi-provider S3 benchmarking harness for elbencho"
+requires-python = ">=3.11"
+dependencies = [
+  "ansible>=9.0",
+  "pandas>=2.2",
+  "matplotlib>=3.8",
+  "seaborn>=0.13",
+  "numpy>=1.26",
+  "scipy>=1.13"
+]
+
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
+[tool.uv]
+managed = true
+
+[tool.uv.workspace]
+members = ["."]

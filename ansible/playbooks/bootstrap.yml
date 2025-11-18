@@ -1,0 +1,86 @@
+---
+# ────────────────────────────────────────────────────────────────
+# bootstrap.yml — Install elbencho with S3 support on remote hosts
+# Runs only on bench_group (never on localhost)
+# ────────────────────────────────────────────────────────────────
+
+- hosts: bench_group
+  become: yes
+  gather_facts: yes
+  vars_files:
+    - ../group_vars/all.yml
+
+  tasks:
+
+    - name: Install build dependencies for elbencho
+      ansible.builtin.apt:
+        name:
+          - build-essential
+          - cmake
+          - git
+          - libaio-dev
+          - libboost-filesystem-dev
+          - libboost-program-options-dev
+          - libboost-thread-dev
+          - libcurl4-openssl-dev
+          - libncurses-dev
+          - libnuma-dev
+          - libssl-dev
+          - uuid-dev
+          - zlib1g-dev
+        state: present
+        update_cache: yes
+
+    - name: Check if elbencho binary already exists
+      ansible.builtin.stat:
+        path: /usr/local/bin/elbencho
+      register: elbencho_binary
+
+    - name: Clone and build elbencho (S3 support)
+      when: not elbencho_binary.stat.exists
+      block:
+        - name: Clone elbencho repository
+          ansible.builtin.git:
+            repo: https://github.com/breuner/elbencho.git
+            dest: /tmp/elbencho-build
+            version: master
+            depth: 1
+
+        - name: Build elbencho
+          ansible.builtin.shell: |
+            cd /tmp/elbencho-build
+            make S3_SUPPORT=1 -j $(nproc)
+          args:
+            creates: /tmp/elbencho-build/bin/elbencho
+
+        - name: Install elbencho binary
+          ansible.builtin.copy:
+            src: /tmp/elbencho-build/bin/elbencho
+            dest: /usr/local/bin/elbencho
+            mode: '0755'
+            remote_src: yes
+
+        - name: Clean build directory
+          ansible.builtin.file:
+            path: /tmp/elbencho-build
+            state: absent
+
+    - name: Ensure remote results directory exists
+      ansible.builtin.file:
+        path: /tmp/elbencho-results
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Verify elbencho installation
+      ansible.builtin.command: elbencho --version
+      register: elbencho_version
+      changed_when: false
+
+    - name: Display installation result
+      ansible.builtin.debug:
+        msg:
+          - "✅ elbencho installed at /usr/local/bin/elbencho"
+          - "Version output:"
+          - "{{ elbencho_version.stdout }}"

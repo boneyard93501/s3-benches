@@ -1,0 +1,63 @@
+workloads:
+  quick:
+    size: 1G
+    threads: 4
+    blocksize: 8M     # increased from 4M
+    num_files: 4
+    mode: write
+workloads:
+  # Quick validation test
+  quick:
+    size: 1G
+    threads: 4
+    blocksize: 8M
+    num_files: 4
+    mode: write
+  
+  # Full production test
+  full:
+    size: 10G
+    threads: 8
+    blocksize: 10M
+    num_files: 100
+    mode: write
+  
+  # Small file performance (common in ML datasets)
+  small-files:
+    size: 100M
+    threads: 16
+    blocksize: 1M
+    num_files: 1000
+    mode: write
+  
+  # Large object streaming (video, backups)
+  large-objects:
+    size: 50G
+    threads: 4
+    blocksize: 32M
+    num_files: 10
+    mode: write
+  
+  # High concurrency test
+  high-concurrency:
+    size: 5G
+    threads: 32
+    blocksize: 8M
+    num_files: 50
+    mode: write
+  
+  # Read performance baseline
+  read-test:
+    size: 10G
+    threads: 8
+    blocksize: 10M
+    num_files: 100
+    mode: read
+  
+  # Mixed workload simulation
+  mixed:
+    size: 5G
+    threads: 16
+    blocksize: 8M
+    num_files: 50
+    mode: mixed

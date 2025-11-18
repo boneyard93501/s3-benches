@@ -1,0 +1,153 @@
+---
+# ────────────────────────────────────────────────────────────────
+# collect_results.yml — elbencho benchmark result collection
+# Gathers CSVs from remote hosts (bench_group) and stores them locally
+# ────────────────────────────────────────────────────────────────
+
+- name: Collect benchmark results
+  hosts: bench_group
+  gather_facts: no
+  become: false
+
+  vars_files:
+    - ../group_vars/all.yml
+
+  vars:
+    # Default local destination; configurable via all.yml or CLI
+    local_results_dir: "{{ local_results_dir | default('results/raw', true) }}"
+    # Remote results directory (usually /tmp/elbencho-results)
+    remote_results_dir: "{{ results_path | default('/tmp/elbencho-results', true) }}"
+    # Local interpreter (uv or system Python)
+    local_python: "{{ lookup('env','VIRTUAL_ENV') | default('/usr/local/bin/python3', true) }}/bin/python"
+
+# ────────────────────────────────────────────────────────────────
+# Main tasks
+# ────────────────────────────────────────────────────────────────
+  tasks:
+
+    - name: Show parameters in use
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      debug:
+        msg:
+          - "Remote results directory: {{ remote_results_dir }}"
+          - "Local destination directory: {{ local_results_dir }}"
+
+    - name: Ensure local results directory exists
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      file:
+        path: "{{ local_results_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Verify remote results directory exists
+      shell: test -d {{ remote_results_dir }}
+      register: remote_dir_check
+      changed_when: false
+      failed_when: remote_dir_check.rc != 0
+      ignore_errors: no
+
+    - name: List remote CSV files
+      shell: ls -1 {{ remote_results_dir }}/*.csv 2>/dev/null || true
+      register: remote_csvs
+      changed_when: false
+
+    - name: Display discovered remote CSVs
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      debug:
+        msg: "{{ remote_csvs.stdout_lines }}"
+      when: remote_csvs.stdout_lines | length > 0
+
+# ────────────────────────────────────────────────────────────────
+# File transfer (Ansible-managed fetch)
+# ────────────────────────────────────────────────────────────────
+    - name: Stop if no CSV files were found
+      when: remote_csvs.stdout_lines | length == 0
+      fail:
+        msg: "❌ No CSV files found in {{ remote_results_dir }} on {{ inventory_hostname }}"
+
+    - name: Fetch each CSV file from remote host (absolute destination)
+      fetch:
+        src: "{{ item }}"
+        dest: "{{ local_results_dir }}/{{ item | basename }}"
+        flat: yes
+      loop: "{{ remote_csvs.stdout_lines }}"
+      register: fetch_results
+
+    - name: Display fetch summary
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      debug:
+        msg:
+          - "Fetched {{ fetch_results.results | length }} file(s) from {{ inventory_hostname }}"
+          - "{{ fetch_results.results | map(attribute='dest') | list | join(', ') }}"
+
+# ────────────────────────────────────────────────────────────────
+# Verification
+# ────────────────────────────────────────────────────────────────
+    - name: Verify files on local system
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      shell: |
+        echo "Local CSVs in {{ local_results_dir }}:" && \
+        find {{ local_results_dir }} -maxdepth 1 -type f -name '*.csv' -printf '%f\n' 2>/dev/null || true
+      register: collected_files
+      changed_when: false
+
+    - name: Show collected CSV files
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      debug:
+        var: collected_files.stdout_lines
+
+    - name: Count CSV files fetched
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      set_fact:
+        csv_count: "{{ collected_files.stdout_lines | length }}"
+
+    - name: Summary of collection
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      debug:
+        msg:
+          - "✅ Collected {{ csv_count }} CSV file(s) from {{ inventory_hostname }}"
+          - "Files stored under: {{ local_results_dir }}"
+
+# ────────────────────────────────────────────────────────────────
+# Post-collection sanity
+# ────────────────────────────────────────────────────────────────
+    - name: Ensure at least one CSV was collected
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      fail:
+        msg: "❌ No CSV files found in {{ local_results_dir }} after collection!"
+      when: csv_count | int == 0
+
+    - name: Display disk usage of local results directory
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      shell: du -sh {{ local_results_dir }} || true
+      register: du_local
+      changed_when: false
+
+    - name: Show local results directory size
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ local_python }}"
+      debug:
+        msg:
+          - "Local results directory size: {{ du_local.stdout }}"
+          - "Collection completed successfully."

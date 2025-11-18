@@ -1,0 +1,112 @@
+# ────────────────────────────────────────────────────────────────
+# Global configuration for elbencho multi-provider S3 benchmark
+# ────────────────────────────────────────────────────────────────
+
+# ────────────────────────────────────────────────────────────────
+# Provider definitions
+# ────────────────────────────────────────────────────────────────
+providers:
+  - id: "ic-eu"
+    endpoint: "https://eu-east-1.storage.impossibleapi.net"
+    region: "eu-east-1"
+    bucket: "pl-01"
+    namespace: "IC_EU"         # Namespace prefix for credential lookup
+    insecure_ssl: false
+    create_bucket: true
+
+# ────────────────────────────────────────────────────────────────
+# Paths (all absolute — no relative paths)
+# ────────────────────────────────────────────────────────────────
+# Remote directory on the benchmark VM where elbencho writes CSVs
+results_path: /tmp/elbencho-results
+
+# Absolute local directory for fetched raw CSV files
+local_results_dir: /Users/bebo/fluencedev/ic-doodles/elbencho/results/raw
+
+# Absolute local directory for merged/aggregated outputs and plots
+aggregated_dir: /Users/bebo/fluencedev/ic-doodles/elbencho/results/aggregated
+
+# ────────────────────────────────────────────────────────────────
+# Ansible connection parameters
+# ────────────────────────────────────────────────────────────────
+ansible_user: ubuntu
+ansible_ssh_private_key_file: ~/.ssh/fluencevm
+remote_dir_mode: '0755'
+ansible_become: false
+ansible_python_interpreter: /usr/bin/python3.12
+
+# ────────────────────────────────────────────────────────────────
+# Benchmark defaults (can be overridden per workload)
+# ────────────────────────────────────────────────────────────────
+elbencho_size: "10G"           # object size per thread
+elbencho_threads: 8            # number of threads
+elbencho_blocksize: "8M"       # per-IO block size
+elbencho_num_files: 100        # number of files per thread
+elbencho_mode: write           # write|read|mixed
+elbencho_verify: false         # enable checksum verification
+
+# ────────────────────────────────────────────────────────────────
+# Workload presets (referenced in config/workloads.yml)
+# ────────────────────────────────────────────────────────────────
+workloads:
+  quick:
+    size: 1G
+    threads: 4
+    blocksize: 8M
+    num_files: 4
+    mode: write
+  full:
+    size: 10G
+    threads: 8
+    blocksize: 10M
+    num_files: 100
+    mode: write
+
+# ────────────────────────────────────────────────────────────────
+# Elbencho execution options
+# ────────────────────────────────────────────────────────────────
+# whether to remove and recreate results_path before each run
+clean_remote_dir: false
+# include --s3nompcheck to bypass 10,000-part limit check
+elbencho_nomultipart_check: true
+# maximum runtime per benchmark in seconds (0 = unlimited)
+elbencho_timeout: 0
+
+# ────────────────────────────────────────────────────────────────
+# Local behavior
+# ────────────────────────────────────────────────────────────────
+# allow fetch to succeed when no files are present (for testing)
+allow_empty: true
+# preserve file timestamps when copying results
+preserve_times: true
+# retain remote files after fetch
+keep_remote_results: true
+# create local directories with these permissions
+local_dir_mode: '0755'
+
+# ────────────────────────────────────────────────────────────────
+# Visualization defaults
+# ────────────────────────────────────────────────────────────────
+# path to merged CSV and generated plots
+merged_csv: "{{ aggregated_dir }}/merged.csv"
+throughput_plot: "{{ aggregated_dir }}/throughput.png"
+iops_plot: "{{ aggregated_dir }}/iops.png"
+latency_plot: "{{ aggregated_dir }}/latency.png"
+summary_file: "{{ aggregated_dir }}/summary.txt"
+
+# ────────────────────────────────────────────────────────────────
+# Environment (optional override)
+# ────────────────────────────────────────────────────────────────
+# any environment variables you want passed to elbencho commands
+env_vars:
+  AWS_EC2_METADATA_DISABLED: "true"
+  LANG: "C.UTF-8"
+
+# ────────────────────────────────────────────────────────────────
+# Notes
+# ────────────────────────────────────────────────────────────────
+#  • All directories above are absolute paths.
+#  • No playbook or Makefile task should ever write under
+#    ansible/playbooks/ or any relative ./results path.
+#  • This file centralizes configuration for all playbooks.
+# ────────────────────────────────────────────────────────────────

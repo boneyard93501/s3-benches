@@ -1,0 +1,14 @@
+all:
+  children:
+    bench_group:
+      hosts:
+        bench:
+          ansible_host: 81.15.150.161     # ← your VM IP
+          ansible_user: ubuntu
+          ansible_ssh_private_key_file: ~/.ssh/fluencevm
+          ansible_python_interpreter: /usr/bin/python3.12
+    local:
+      hosts:
+        localhost:
+          ansible_connection: local
+          ansible_python_interpreter: "{{ lookup('env','VIRTUAL_ENV') | default('/usr/local/bin/python3', true) }}/bin/python"

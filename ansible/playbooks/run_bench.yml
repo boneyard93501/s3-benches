@@ -1,0 +1,86 @@
+---
+# ────────────────────────────────────────────────────────────────
+# run_bench.yml — elbencho benchmark execution (final)
+# Runs ONLY on remote bench_group and writes CSVs to /tmp/elbencho-results.
+# ────────────────────────────────────────────────────────────────
+
+- name: Run elbencho benchmark on remote bench hosts
+  hosts: bench_group
+  gather_facts: no
+  become: false
+
+  vars_files:
+    - ../group_vars/all.yml
+
+  vars:
+    workload: "{{ lookup('env','WORKLOAD') | default('quick') }}"
+    size: "{{ workloads[workload].size }}"
+    threads: "{{ workloads[workload].threads }}"
+    blocksize: "{{ workloads[workload].blocksize }}"
+    num_files: "{{ workloads[workload].num_files }}"
+    mode: "{{ workloads[workload].mode }}"
+    # parse .env for provider credentials (from repo root)
+    env_text: "{{ lookup('file', lookup('env','PWD') + '/.env') }}"
+    ic_eu_access_key: "{{ env_text.splitlines() | select('match','^IC_EU_ACCESS_KEY=') | list | first | default('IC_EU_ACCESS_KEY=') | regex_replace('^IC_EU_ACCESS_KEY=', '') }}"
+    ic_eu_secret_key: "{{ env_text.splitlines() | select('match','^IC_EU_SECRET_KEY=') | list | first | default('IC_EU_SECRET_KEY=') | regex_replace('^IC_EU_SECRET_KEY=', '') }}"
+
+  tasks:
+
+    - name: Show parameters for this run (controller)
+      delegate_to: localhost
+      vars:
+        ansible_python_interpreter: "{{ lookup('env','VIRTUAL_ENV') | default('/usr/local/bin/python3', true) }}/bin/python"
+      debug:
+        msg:
+          - "WORKLOAD:  {{ workload }}"
+          - "SIZE:      {{ size }}"
+          - "THREADS:   {{ threads }}"
+          - "BLOCKSIZE: {{ blocksize }}"
+          - "NUM_FILES: {{ num_files }}"
+          - "MODE:      {{ mode }}"
+          - "REMOTE RESULTS PATH: {{ results_path }}"
+
+    - name: Ensure remote results directory exists
+      file:
+        path: "{{ results_path }}"
+        state: directory
+        mode: '0755'
+
+    - name: Kill any lingering elbencho processes
+      shell: pkill -9 elbencho || true
+
+    - name: Run elbencho benchmark
+      shell: |
+        elbencho \
+          --s3endpoints {{ item.endpoint }} \
+          --s3key {{ ic_eu_access_key }} \
+          --s3secret {{ ic_eu_secret_key }} \
+          --s3region {{ item.region }} \
+          {% if mode == 'write' %}-w{% elif mode == 'read' %}-r{% endif %} \
+          -t {{ threads }} \
+          -s {{ size }} \
+          -b {{ blocksize }} \
+          -N {{ num_files }} \
+          -n 0 \
+          --csvfile {{ results_path }}/bench-{{ item.id }}-{{ mode }}-{{ lookup('pipe','date +%Y%m%dT%H%M%S') }}.csv \
+          --lat \
+          --s3nompcheck \
+          {{ item.bucket }}
+      loop: "{{ providers }}"
+      register: bench_run
+      args:
+        chdir: "{{ results_path }}"
+
+    - name: Display elbencho outputs (last lines per loop item)
+      debug:
+        msg: "{{ item.stdout_lines | default([]) }}"
+      loop: "{{ bench_run.results | default([]) }}"
+
+    - name: Confirm CSV written on remote
+      shell: ls -lh {{ results_path }}/*.csv || echo "❌ no CSV files"
+      register: csv_check
+      changed_when: false
+
+    - name: Show remote CSV files
+      debug:
+        var: csv_check.stdout_lines

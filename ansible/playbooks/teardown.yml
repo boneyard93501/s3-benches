@@ -1,0 +1,16 @@
+---
+# Cleanup: Removes native elbencho (no Docker, no s3fs)
+
+- hosts: all
+  become: yes
+
+  tasks:
+    - name: Remove elbencho binary
+      ansible.builtin.file:
+        path: /usr/local/bin/elbencho
+        state: absent
+
+    - name: Remove results directory
+      ansible.builtin.file:
+        path: /tmp/elbencho-results
+        state: absent

@@ -1,0 +1,47 @@
+# Providers list - canonical source (human editable)
+
+[[providers]]
+id = "ic-eu"
+namespace = "IC_EU"
+endpoint = "https://eu-east-1.storage.impossibleapi.net" # "https://81.15.150.209"
+region = "eu-east-1"
+bucket = "pl-01"
+insecure_ssl = false
+create_bucket = true
+# Providers list - canonical source (human editable)
+
+[[providers]]
+id = "ic-eu"
+namespace = "IC_EU"
+endpoint = "https://eu-east-1.storage.impossibleapi.net"
+region = "eu-east-1"
+bucket = "pl-01"
+insecure_ssl = false
+create_bucket = true
+
+[[providers]]
+id = "aws-us-east-1"
+namespace = "AWS_US_EAST"
+endpoint = "https://s3.us-east-1.amazonaws.com"
+region = "us-east-1"
+bucket = "bench-test-us-east"
+insecure_ssl = false
+create_bucket = false
+
+[[providers]]
+id = "backblaze-us-west"
+namespace = "B2_US_WEST"
+endpoint = "https://s3.us-west-004.backblazeb2.com"
+region = "us-west-004"
+bucket = "bench-test-b2"
+insecure_ssl = false
+create_bucket = false
+
+[[providers]]
+id = "wasabi-us-central"
+namespace = "WASABI_US_CENTRAL"
+endpoint = "https://s3.us-central-1.wasabisys.com"
+region = "us-central-1"
+bucket = "bench-test-wasabi"
+insecure_ssl = false
+create_bucket = false
